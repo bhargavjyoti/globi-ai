@@ -141,11 +141,11 @@ body {
   }
 }
 
-/* Hide scrollbar utility for Chrome, Safari, Opera, Edge, Firefox */
-.scrollbar-none::-webkit-scrollbar {
-  display: none;
-}
-.scrollbar-none {
+/* Hide scrollbar utility and globally for Chrome, Safari, Opera, Edge, Firefox */
+html, body, .scrollbar-none {
   -ms-overflow-style: none; /* IE and Edge */
   scrollbar-width: none; /* Firefox */
+}
+html::-webkit-scrollbar, body::-webkit-scrollbar, .scrollbar-none::-webkit-scrollbar {
+  display: none;
 }

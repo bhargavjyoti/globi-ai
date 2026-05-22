@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { nanoid } from 'nanoid';
 
 const itinerarySchema = new mongoose.Schema(
   {
@@ -40,12 +41,29 @@ const itinerarySchema = new mongoose.Schema(
         ref: 'FileUpload',
       },
     ],
+    isPublic: {
+      type: Boolean,
+      default: false,
+    },
+    shareId: {
+      type: String,
+      unique: true,
+      sparse: true,
+      index: true,
+    },
   },
   {
     timestamps: true,
     minimize: false, // Ensures empty structures inside Mixed types persist in MongoDB
   }
 );
+
+// Pre-save hook to generate clean 10-character shareId automatically
+itinerarySchema.pre('save', function () {
+  if (!this.shareId) {
+    this.shareId = nanoid(10);
+  }
+});
 
 const Itinerary = mongoose.model('Itinerary', itinerarySchema);
 

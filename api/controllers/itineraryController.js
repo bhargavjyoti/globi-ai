@@ -330,3 +330,35 @@ export const deleteItinerary = asyncHandler(async (req, res) => {
     message: "Itinerary deleted.",
   });
 });
+
+/**
+ * @desc    Toggle public share status for a single itinerary
+ * @route   PATCH /api/itinerary/:id/share
+ * @access  Private
+ */
+export const toggleItineraryShare = asyncHandler(async (req, res) => {
+  const userId = req.user._id;
+  const { isPublic } = req.body;
+
+  const itinerary = await Itinerary.findById(req.params.id);
+
+  if (!itinerary) {
+    res.status(404);
+    throw new Error("Itinerary not found.");
+  }
+
+  // Security: check ownership
+  if (itinerary.user.toString() !== userId.toString()) {
+    res.status(403);
+    throw new Error("Not authorized.");
+  }
+
+  itinerary.isPublic = !!isPublic;
+  await itinerary.save();
+
+  res.status(200).json({
+    success: true,
+    isPublic: itinerary.isPublic,
+    shareId: itinerary.shareId,
+  });
+});

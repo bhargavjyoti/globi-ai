@@ -5,6 +5,7 @@ import {
   getUserItineraries,
   getItineraryById,
   deleteItinerary,
+  toggleItineraryShare,
 } from '../controllers/itineraryController.js';
 
 const router = express.Router();
@@ -20,6 +21,9 @@ router.get('/', getUserItineraries);
 
 // GET single itinerary
 router.get('/:id', getItineraryById);
+
+// PATCH toggle share itinerary
+router.patch('/:id/share', toggleItineraryShare);
 
 // DELETE single itinerary
 router.delete('/:id', deleteItinerary);

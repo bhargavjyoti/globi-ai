@@ -32,9 +32,10 @@ export function AuthProvider({ children }) {
   };
 
   const apiCall = async (endpoint, method = "GET", body = null, isAuthRequired = false) => {
-    const headers = {
-      "Content-Type": "application/json",
-    };
+    const headers = {};
+    if (!(body instanceof FormData)) {
+      headers["Content-Type"] = "application/json";
+    }
 
     const activeToken = token || localStorage.getItem("token");
     if (isAuthRequired && activeToken) {
@@ -45,7 +46,7 @@ export function AuthProvider({ children }) {
       const response = await fetch(`http://localhost:5000${endpoint}`, {
         method,
         headers,
-        body: body ? JSON.stringify(body) : null,
+        body: body instanceof FormData ? body : (body ? JSON.stringify(body) : null),
       });
 
       const data = await response.json();
@@ -188,6 +189,7 @@ export function AuthProvider({ children }) {
         forgotPassword,
         resetPassword,
         logout,
+        apiCall,
       }}
     >
       <Toast />
