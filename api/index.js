@@ -4,6 +4,7 @@ import cors from 'cors';
 import connectDB from './config/db.js';
 import authRoutes from './routes/authRoutes.js';
 import uploadRoutes from './routes/uploadRoutes.js';
+import itineraryRoutes from './routes/itineraryRoutes.js';
 import { notFound, errorHandler } from './middlewares/errorMiddleware.js';
 
 // Load environment variables
@@ -37,6 +38,9 @@ app.use('/api/auth', authRoutes);
 
 // File Upload Routes
 app.use('/api/uploads', uploadRoutes);
+
+// Itinerary Generation Routes
+app.use('/api/itinerary', itineraryRoutes);
 
 // Error handling middlewares
 app.use(notFound);
