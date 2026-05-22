@@ -13,6 +13,7 @@
     "build": "npm install && npm install --prefix client && npm run build --prefix client"
   },
   "dependencies": {
+    "@google/genai": "^2.6.0",
     "@supabase/supabase-js": "^2.106.1",
     "bcryptjs": "^3.0.3",
     "cors": "^2.8.6",
@@ -21,7 +22,10 @@
     "jsonwebtoken": "^9.0.3",
     "mongoose": "^9.6.2",
     "multer": "^2.1.1",
-    "nodemailer": "^8.0.7"
+    "nodemailer": "^8.0.7",
+    "pdf-parse": "^2.4.5",
+    "tesseract.js": "^7.0.0",
+    "tesseract.js-core": "^6.1.2"
   },
   "devDependencies": {
     "nodemon": "^3.1.14"

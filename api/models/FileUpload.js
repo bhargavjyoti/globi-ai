@@ -46,9 +46,31 @@ const fileUploadSchema = new mongoose.Schema(
       },
       default: 'other',
     },
+    parseStatus: {
+      type: String,
+      required: [true, 'Parse status is required'],
+      enum: {
+        values: ['pending', 'processing', 'completed', 'failed'],
+        message: '{VALUE} is not a valid parse status',
+      },
+      default: 'pending',
+    },
+    parsedData: {
+      type: mongoose.Schema.Types.Mixed,
+      default: null,
+    },
+    parsedAt: {
+      type: Date,
+      default: null,
+    },
+    parseError: {
+      type: String,
+      default: null,
+    },
   },
   {
     timestamps: true,
+    minimize: false,
   }
 );
 

@@ -2,6 +2,7 @@ import mongoose from 'mongoose';
 import FileUpload from '../models/FileUpload.js';
 import supabase from '../config/supabase.js';
 import { asyncHandler } from '../middlewares/errorMiddleware.js';
+import { parseDocumentBackground } from '../utils/aiParser.js';
 
 // Bucket name for travel files
 const BUCKET_NAME = 'travel-documents';
@@ -107,12 +108,19 @@ export const uploadFiles = asyncHandler(async (req, res) => {
         category,
       });
 
+      // Trigger background parsing asynchronously (non-blocking)
+      parseDocumentBackground(fileRecord._id).catch((err) => {
+        console.error(`[uploadController] Failed to initiate parsing for ${fileRecord._id}:`, err);
+      });
+
       uploadedRecords.push({
         _id: fileRecord._id,
         fileName: fileRecord.fileName,
         fileType: fileRecord.fileType,
         category: fileRecord.category,
         url: fileRecord.url,
+        parseStatus: fileRecord.parseStatus,
+        parsedData: fileRecord.parsedData,
       });
     }
 
@@ -146,7 +154,7 @@ export const getUserFiles = asyncHandler(async (req, res) => {
 
   // Retrieve files belonging strictly to the authenticated user, sorted newest first
   const files = await FileUpload.find({ user: userId })
-    .select('_id fileName fileType url category size createdAt')
+    .select('_id fileName fileType url category size parseStatus parsedData parsedAt parseError createdAt')
     .sort({ createdAt: -1 });
 
   const quota = await getStorageQuota(userId);
