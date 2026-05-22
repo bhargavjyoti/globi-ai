@@ -111,10 +111,10 @@ export default function OtpForm({ setMode, email }) {
     <form onSubmit={handleSubmit} className="w-full flex flex-col gap-5 items-center">
       {/* Description */}
       <div className="flex flex-col text-center gap-1 select-none">
-        <p className="text-zinc-600 text-xs font-sans">
+        <p className="text-zinc-600 text-xs font-heading">
           We sent a verification code to
         </p>
-        <span className="font-sans font-bold text-xs text-zinc-900 border-b border-primary/20 pb-0.5 inline-block mx-auto max-w-[220px] truncate">
+        <span className="font-heading font-bold text-xs text-zinc-900 border-b border-primary/20 pb-0.5 inline-block mx-auto max-w-[220px] truncate">
           {email || "your-email@example.com"}
         </span>
       </div>
@@ -129,7 +129,7 @@ export default function OtpForm({ setMode, email }) {
             value={digit}
             onChange={(e) => handleChange(e, index)}
             onKeyDown={(e) => handleKeyDown(e, index)}
-            className="size-11 sm:size-12 rounded-xl text-center text-base font-sans font-bold border border-zinc-200 bg-zinc-50/30 text-zinc-900 focus:outline-none focus:ring-1.5 focus:ring-primary/25 focus:border-primary focus:bg-white transition-all select-none cursor-pointer"
+            className="size-11 sm:size-12 rounded-xl text-center text-base font-heading font-bold border border-zinc-200 bg-zinc-50/30 text-zinc-900 focus:outline-none focus:ring-1.5 focus:ring-primary/25 focus:border-primary focus:bg-white transition-all select-none cursor-pointer"
           />
         ))}
       </div>
@@ -138,7 +138,7 @@ export default function OtpForm({ setMode, email }) {
       <button
         type="submit"
         disabled={submitting || otp.join("").length < 6}
-        className="group h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-sans font-semibold text-sm hover:bg-primary/95 transition-all shadow-[0_4px_16px_rgba(255,128,62,0.2)] disabled:opacity-50 disabled:pointer-events-none select-none duration-300 cursor-pointer"
+        className="group h-11 w-full inline-flex items-center justify-center gap-2 rounded-xl bg-primary text-white font-heading font-semibold text-sm hover:bg-primary/95 transition-all shadow-[0_4px_16px_rgba(255,128,62,0.2)] disabled:opacity-50 disabled:pointer-events-none select-none duration-300 cursor-pointer"
       >
         {submitting ? (
           <LoaderCircleIcon size={15} className="animate-spin" />
@@ -153,14 +153,14 @@ export default function OtpForm({ setMode, email }) {
       {/* Resend and Back buttons */}
       <div className="flex flex-col gap-2 items-center text-center w-full border-t border-zinc-200/50 pt-4 select-none">
         {timer > 0 ? (
-          <p className="text-[10px] text-zinc-400 font-sans font-bold uppercase tracking-wide">
+          <p className="text-[10px] text-zinc-400 font-heading font-bold uppercase tracking-wide">
             Resend OTP in <span className="text-zinc-600">{timer}s</span>
           </p>
         ) : (
           <button
             type="button"
             onClick={handleResend}
-            className="font-sans font-bold text-xs text-primary uppercase tracking-wide hover:underline cursor-pointer"
+            className="font-heading font-bold text-xs text-primary uppercase tracking-wide hover:underline cursor-pointer"
           >
             Resend verification OTP
           </button>
@@ -169,7 +169,7 @@ export default function OtpForm({ setMode, email }) {
         <button
           type="button"
           onClick={() => setMode("signIn")}
-          className="font-sans font-bold text-xs text-zinc-400 uppercase tracking-wide hover:text-zinc-600 transition-colors cursor-pointer"
+          className="font-heading font-bold text-xs text-zinc-400 uppercase tracking-wide hover:text-zinc-600 transition-colors cursor-pointer"
         >
           Back to sign in
         </button>

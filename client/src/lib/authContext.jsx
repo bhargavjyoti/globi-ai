@@ -165,7 +165,11 @@ export function AuthProvider({ children }) {
     setUser(null);
     setToken(null);
     showToast("Goodbye! Logged out successfully.", "success");
-    router.push("/auth");
+    
+    // Safely redirect if not already on the dashboard (which handles its own redirect)
+    if (typeof window !== "undefined" && !window.location.pathname.startsWith("/dashboard")) {
+      router.push("/auth");
+    }
   };
 
   return (
