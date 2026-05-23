@@ -36,6 +36,20 @@ export default function Home() {
   const [activeStep, setActiveStep] = useState(1);
   const [countdownText, setCountdownText] = useState("23h 59m 59s");
 
+  // Silent pre-warming handshake to wake up Render backend Web Service
+  useEffect(() => {
+    const prewarm = async () => {
+      try {
+        const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+        await fetch(apiBase);
+        console.log("[GlobiAI Prewarmer] Backend warm handshake successful.");
+      } catch (e) {
+        console.warn("[GlobiAI Prewarmer] Handshake ignored:", e.message);
+      }
+    };
+    prewarm();
+  }, []);
+
   // Keep countdown ticking realistically on the landing page for demonstration
   useEffect(() => {
     let seconds = 3600 * 24 - 1;

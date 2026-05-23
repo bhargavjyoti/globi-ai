@@ -3,6 +3,8 @@
 import React, { createContext, useContext, useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Toast } from "@/components/ui/toast";
+import { motion, AnimatePresence } from "framer-motion";
+import { Compass, Loader2 } from "lucide-react";
 
 const AuthContext = createContext(null);
 
@@ -11,6 +13,7 @@ export function AuthProvider({ children }) {
   const [token, setToken] = useState(null);
   const [loading, setLoading] = useState(true);
   const [toast, setToast] = useState(null); // { message, type: 'success' | 'error' | 'warning' }
+  const [isWarmingUp, setIsWarmingUp] = useState(false);
   const router = useRouter();
 
   useEffect(() => {
@@ -42,6 +45,11 @@ export function AuthProvider({ children }) {
       headers["Authorization"] = `Bearer ${activeToken}`;
     }
 
+    // Trigger warming up overlay if the API is slow (Render cold start)
+    const warmingTimer = setTimeout(() => {
+      setIsWarmingUp(true);
+    }, 2200);
+
     try {
       const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
       const response = await fetch(`${apiBase}${endpoint}`, {
@@ -67,6 +75,9 @@ export function AuthProvider({ children }) {
         console.warn(`[API Error] ${endpoint}:`, err.message || err);
       }
       throw err;
+    } finally {
+      clearTimeout(warmingTimer);
+      setIsWarmingUp(false);
     }
   };
 
@@ -195,6 +206,50 @@ export function AuthProvider({ children }) {
     >
       <Toast />
       {children}
+
+      {/* Global Wake-Up / Cold-Start Glassmorphic Overlay */}
+      <AnimatePresence>
+        {isWarmingUp && (
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
+            className="fixed inset-0 bg-zinc-950/65 backdrop-blur-md flex items-center justify-center p-6 z-[9999] select-none text-center"
+          >
+            <motion.div
+              initial={{ opacity: 0, scale: 0.95, y: 12 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.95, y: 12 }}
+              transition={{ type: "spring", stiffness: 200, damping: 22 }}
+              className="w-full max-w-sm p-8 rounded-3xl border border-zinc-200/20 bg-white/95 shadow-2xl flex flex-col items-center gap-5 relative overflow-hidden"
+            >
+              {/* Outer pulsing ring with spinning compass */}
+              <div className="relative size-16 rounded-full bg-primary/10 border border-primary/20 flex items-center justify-center p-3.5 mb-2 shadow-sm animate-pulse">
+                <Compass className="size-full text-primary animate-spin" style={{ animationDuration: "4s" }} />
+              </div>
+              
+              <div className="flex flex-col gap-1.5">
+                <h3 className="text-sm font-sans font-bold text-zinc-900 tracking-tight leading-snug">
+                  Preparing Private Vaults...
+                </h3>
+                <p className="text-[10px] text-zinc-500 font-medium leading-relaxed max-w-[280px] mx-auto">
+                  GlobiAI is waking up the secure database threads. Render free-tier databases spin down after 15 minutes of inactivity. This takes about 30–50 seconds, but happens only once!
+                </p>
+              </div>
+
+              {/* Progress dynamic heartbeat bar */}
+              <div className="w-full max-w-[200px] h-1 bg-zinc-100 rounded-full overflow-hidden mt-1 select-none border border-zinc-200/10">
+                <div className="h-full bg-gradient-to-r from-primary to-amber-500 rounded-full w-full animate-[pulse_1.5s_infinite]" />
+              </div>
+              
+              <div className="flex items-center gap-1.5 text-[8px] font-mono font-bold text-zinc-400 uppercase tracking-wider select-none animate-pulse">
+                <Loader2 size={10} className="animate-spin text-primary" />
+                <span>Synchronizing vault handshake...</span>
+              </div>
+            </motion.div>
+          </motion.div>
+        )}
+      </AnimatePresence>
     </AuthContext.Provider>
   );
 }
