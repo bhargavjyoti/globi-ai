@@ -43,7 +43,8 @@ export function AuthProvider({ children }) {
     }
 
     try {
-      const response = await fetch(`http://localhost:5000${endpoint}`, {
+      const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";
+      const response = await fetch(`${apiBase}${endpoint}`, {
         method,
         headers,
         body: body instanceof FormData ? body : (body ? JSON.stringify(body) : null),
