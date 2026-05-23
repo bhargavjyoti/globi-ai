@@ -85,8 +85,8 @@ export default function AuthPage() {
         <div className="absolute bottom-[-10%] right-[10%] size-[400px] rounded-full bg-orange-400/8 blur-[120px] pointer-events-none" />
         
         {/* Left Header Branding */}
-        <div className="flex items-center gap-2 group cursor-pointer z-10">
-          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5 transition-all duration-300">
+        <div onClick={() => router.push("/")} className="flex items-center gap-2 group cursor-pointer z-10">
+          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5 transition-all duration-300 hover:bg-primary/20">
             <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
           </div>
           <span className="font-heading font-semibold text-lg tracking-tight text-zinc-900">
@@ -145,7 +145,7 @@ export default function AuthPage() {
         <div className="w-full max-w-sm flex flex-col gap-6 z-10">
           
           {/* Header branding (Mobile Only) */}
-          <div className="flex lg:hidden items-center gap-2 mb-2 justify-center">
+          <div onClick={() => router.push("/")} className="flex lg:hidden items-center gap-2 mb-2 justify-center cursor-pointer">
             <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5">
               <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
             </div>
@@ -156,7 +156,7 @@ export default function AuthPage() {
 
           {/* Brand Logo Container */}
           <div className="flex justify-center lg:justify-start">
-            <div className="flex items-center justify-center size-12 rounded-2xl bg-primary/10 border border-primary/20 shadow-sm p-2 mb-2 select-none">
+            <div onClick={() => router.push("/")} className="flex items-center justify-center size-12 rounded-2xl bg-primary/10 border border-primary/20 shadow-sm p-2 mb-2 select-none hover:bg-primary/20 transition-all duration-300 cursor-pointer">
               <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
             </div>
           </div>

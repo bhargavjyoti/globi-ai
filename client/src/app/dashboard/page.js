@@ -881,8 +881,8 @@ export default function DashboardPage() {
 
       {/* MOBILE HEADER BAR */}
       <div className="lg:hidden w-full h-16 border-b border-zinc-200/40 bg-white/40 backdrop-blur-md fixed top-0 left-0 z-30 px-6 flex items-center justify-between">
-        <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5">
+        <div onClick={() => router.push("/")} className="flex items-center gap-2 cursor-pointer group">
+          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5 group-hover:bg-primary/20 transition-all duration-300">
             <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
           </div>
           <span className="font-heading font-semibold text-sm tracking-tight text-zinc-900">
@@ -907,8 +907,8 @@ export default function DashboardPage() {
         <div className="flex flex-col gap-8">
           
           {/* Logo Branding (Desktop only) */}
-          <div className="hidden lg:flex items-center gap-2.5">
-            <div className="flex items-center justify-center size-9 rounded-xl bg-primary/10 border border-primary/20 p-1.5">
+          <div onClick={() => router.push("/")} className="hidden lg:flex items-center gap-2.5 cursor-pointer group">
+            <div className="flex items-center justify-center size-9 rounded-xl bg-primary/10 border border-primary/20 p-1.5 group-hover:bg-primary/20 transition-all duration-300">
               <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
             </div>
             <span className="font-heading font-bold text-base tracking-tight text-zinc-900">
