@@ -3,6 +3,7 @@ import { GoogleGenAI } from '@google/genai';
 import { PDFParse } from 'pdf-parse';
 import supabase from '../config/supabase.js';
 import FileUpload from '../models/FileUpload.js';
+import Itinerary from '../models/Itinerary.js';
 import { createRequire } from 'module';
 
 const require = createRequire(import.meta.url);
@@ -96,6 +97,22 @@ export const parseDocumentBackground = async (fileRecordId) => {
     if (!fileRecord) {
       console.error(`[aiParser] File record ${fileRecordId} not found.`);
       return;
+    }
+
+    // Early daily generation quota check
+    const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+    const dailyGenerations = await Itinerary.countDocuments({
+      user: fileRecord.user,
+      createdAt: { $gte: twentyFourHoursAgo }
+    });
+
+    if (dailyGenerations >= 5) {
+      fileRecord.parseStatus = 'failed';
+      fileRecord.parseError = "Voyage quota limit reached for today. Parsing paused.";
+      fileRecord.parsedAt = new Date();
+      await fileRecord.save();
+      console.log(`[aiParser] Voyage quota exhausted (5/5). Parsing paused for ${fileRecord.fileName}.`);
+      return "Voyage quota limit reached for today. Parsing paused.";
     }
 
     // Prevent duplicate parsing: block if already processing
@@ -192,9 +209,42 @@ export const parseDocumentBackground = async (fileRecordId) => {
       throw new Error("Unable to extract readable text from document.");
     }
 
+    // Feature: Travel-document validation using lightweight keyword confidence checks
+    const travelKeywords = [
+      'pnr', 'train', 'flight', 'boarding', 'departure', 'arrival', 'passenger',
+      'hotel', 'booking', 'irctc', 'gate', 'seat', 'terminal'
+    ];
+    const lowercaseText = extractedText.toLowerCase();
+    
+    // Match as whole words using word boundary \b to prevent false positives on substrings (e.g. 'beast' matching 'seat')
+    let matchedKeywords = [];
+    travelKeywords.forEach(keyword => {
+      const regex = new RegExp(`\\b${keyword}\\b`, 'i');
+      if (regex.test(lowercaseText)) {
+        matchedKeywords.push(keyword);
+      }
+    });
+
+    // We require a minimum of 2 distinct travel keywords, OR 1 highly specific primary keyword (like 'pnr', 'irctc', 'boarding', 'flight', 'hotel')
+    const primaryKeywords = ['pnr', 'irctc', 'boarding', 'flight', 'hotel'];
+    const hasPrimaryKeyword = matchedKeywords.some(kw => primaryKeywords.includes(kw));
+    const isHighlyConfident = hasPrimaryKeyword || matchedKeywords.length >= 2;
+
+    if (!isHighlyConfident) {
+      console.log(`[aiParser] Travel keyword confidence validation failed for file ${fileRecord.fileName} (matches: ${matchedKeywords.join(', ')}). Rejecting.`);
+      fileRecord.category = 'other';
+      fileRecord.parsedData = {};
+      fileRecord.markModified('parsedData');
+      fileRecord.parseStatus = 'failed';
+      fileRecord.parseError = "No travel-related information found.";
+      fileRecord.parsedAt = new Date();
+      await fileRecord.save();
+      return "No travel-related information found.";
+    }
+
     console.log(`[aiParser] Extracted ${extractedText.length} characters of text. Sending to Gemini...`);
 
-    // 5. Connect to Gemini 2.5 Flash using @google/genai SDK (with timeout handling - Feature 3)
+    // 5. Connect to Gemini 1.5 Flash using @google/genai SDK (with timeout handling)
     const ai = new GoogleGenAI({ apiKey: process.env.GEMINI_API_KEY });
 
     const prompt = `You are a travel assistant AI. You have been given the raw extracted OCR/PDF text of a travel document (such as a flight ticket, hotel voucher, train booking, visa document, or other travel itinerary).
@@ -211,7 +261,10 @@ ${extractedText}
 
     let geminiResponse;
     let timeoutId;
+
     try {
+      console.log(`[aiParser] Attempting structured parsing with model: gemini-2.5-flash`);
+      
       const timeoutPromise = new Promise((_, reject) => {
         timeoutId = setTimeout(() => {
           reject(new Error("AI processing timed out. Please try again."));
@@ -229,8 +282,34 @@ ${extractedText}
 
       geminiResponse = await Promise.race([geminiCall, timeoutPromise]);
     } catch (geminiErr) {
-      console.error(`[aiParser] Gemini generateContent error:`, geminiErr);
-      throw new Error("AI processing timed out. Please try again.");
+      console.error(`[aiParser] Gemini generation failed:`, geminiErr.message || geminiErr);
+      
+      // Check if it was a real timeout error thrown by timeoutPromise
+      if (geminiErr.message && geminiErr.message.includes("timed out")) {
+        throw geminiErr;
+      }
+      
+      const errMsg = geminiErr.message || '';
+      const isQuotaError = geminiErr.status === 429 || 
+                           geminiErr.statusCode === 429 ||
+                           geminiErr.status === 'RESOURCE_EXHAUSTED' ||
+                           (errMsg && (
+                             errMsg.includes("429") || 
+                             errMsg.toLowerCase().includes("exhausted") || 
+                             errMsg.toLowerCase().includes("quota") ||
+                             errMsg.toLowerCase().includes("rate limit") ||
+                             errMsg.toLowerCase().includes("rate_limit") ||
+                             errMsg.toLowerCase().includes("limit exceeded") ||
+                             errMsg.toLowerCase().includes("too many requests") ||
+                             errMsg.toLowerCase().includes("peak request") ||
+                             errMsg.toLowerCase().includes("busy")
+                           ));
+                           
+      if (isQuotaError) {
+        throw new Error("Rate limit reached (20/20). Resets at 12:30 PM IST");
+      }
+      
+      throw new Error("AI parsing service failed to process the document.");
     } finally {
       if (timeoutId) {
         clearTimeout(timeoutId);

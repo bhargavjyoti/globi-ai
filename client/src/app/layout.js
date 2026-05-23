@@ -15,6 +15,9 @@ const geistMono = Geist_Mono({
 export const metadata = {
   title: "GlobiAI - Smart Travel Planner",
   description: "AI-powered travel document parser and dynamic itinerary planner",
+  icons: {
+    icon: "/favicon.png",
+  },
 };
 
 export default function RootLayout({ children }) {

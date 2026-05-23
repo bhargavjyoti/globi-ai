@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import FileUpload from '../models/FileUpload.js';
+import Itinerary from '../models/Itinerary.js';
 import supabase from '../config/supabase.js';
 import { asyncHandler } from '../middlewares/errorMiddleware.js';
 import { parseDocumentBackground } from '../utils/aiParser.js';
@@ -8,7 +9,7 @@ import { parseDocumentBackground } from '../utils/aiParser.js';
 const BUCKET_NAME = 'travel-documents';
 
 /**
- * Helper to calculate user storage quota usage
+ * Helper to calculate user storage quota usage and daily generations
  */
 const getStorageQuota = async (userId) => {
   const userObjectId = new mongoose.Types.ObjectId(userId);
@@ -20,10 +21,27 @@ const getStorageQuota = async (userId) => {
   const maxStorageLimit = 30 * 1024 * 1024; // 30MB in bytes
   const remainingStorage = Math.max(0, maxStorageLimit - totalStorageUsed);
 
+  // Count itineraries generated in the last 24 hours
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const dailyGenerations = await Itinerary.countDocuments({
+    user: userId,
+    createdAt: { $gte: twentyFourHoursAgo }
+  });
+
+  // Find oldest generation in active window to compute exact next reset time
+  const oldestGeneration = await Itinerary.findOne({
+    user: userId,
+    createdAt: { $gte: twentyFourHoursAgo }
+  }).sort({ createdAt: 1 }).select('createdAt');
+
+  const nextResetTime = oldestGeneration ? new Date(oldestGeneration.createdAt.getTime() + 24 * 60 * 60 * 1000) : null;
+
   return {
     totalStorageUsed,
     remainingStorage,
     maxStorageLimit,
+    dailyGenerations,
+    nextResetTime: nextResetTime ? nextResetTime.toISOString() : null,
   };
 };
 
@@ -41,6 +59,12 @@ export const uploadFiles = asyncHandler(async (req, res) => {
 
   // Fetch current quota usage
   const quota = await getStorageQuota(userId);
+
+  // Enforce daily itinerary quota limit check
+  if (quota.dailyGenerations >= 5) {
+    res.status(429);
+    throw new Error('Voyage quota limit reached for today. Uploads paused.');
+  }
 
   // Enforce total 30MB limit check
   if (quota.totalStorageUsed + uploadTotalSize > quota.maxStorageLimit) {

@@ -86,8 +86,8 @@ export default function AuthPage() {
         
         {/* Left Header Branding */}
         <div className="flex items-center gap-2 group cursor-pointer z-10">
-          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 text-primary border border-primary/20 transition-all duration-300">
-            <CompassIcon size={18} className="rotate-45" />
+          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5 transition-all duration-300">
+            <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
           </div>
           <span className="font-heading font-semibold text-lg tracking-tight text-zinc-900">
             Globi<span className="text-primary">AI</span>
@@ -146,12 +146,19 @@ export default function AuthPage() {
           
           {/* Header branding (Mobile Only) */}
           <div className="flex lg:hidden items-center gap-2 mb-2 justify-center">
-            <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 text-primary border border-primary/20">
-              <CompassIcon size={18} className="rotate-45 animate-pulse" />
+            <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5">
+              <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
             </div>
             <span className="font-heading font-semibold text-lg tracking-tight text-zinc-900">
               Globi<span className="text-primary">AI</span>
             </span>
+          </div>
+
+          {/* Brand Logo Container */}
+          <div className="flex justify-center lg:justify-start">
+            <div className="flex items-center justify-center size-12 rounded-2xl bg-primary/10 border border-primary/20 shadow-sm p-2 mb-2 select-none">
+              <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
+            </div>
           </div>
 
           {/* Form Header Title */}

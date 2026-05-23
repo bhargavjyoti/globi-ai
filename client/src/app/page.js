@@ -16,8 +16,8 @@ export default function Home() {
       {/* Top Header */}
       <header className="w-full max-w-7xl mx-auto px-6 py-6 flex items-center justify-between z-10">
         <Link href="/" className="flex items-center gap-2 group cursor-pointer">
-          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 text-primary border border-primary/20 group-hover:bg-primary group-hover:text-white transition-all duration-300">
-            <CompassIcon size={18} className="transition-transform group-hover:rotate-45 duration-500" />
+          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5 group-hover:bg-primary/20 transition-all duration-300">
+            <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
           </div>
           <span className="font-heading font-semibold text-lg tracking-tight text-zinc-900 select-none">
             Globi<span className="text-primary">AI</span>

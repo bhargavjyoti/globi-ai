@@ -150,6 +150,19 @@ const itineraryResponseSchema = {
  */
 export const generateItinerary = asyncHandler(async (req, res) => {
   const userId = req.user._id;
+
+  // Enforce 24-hour quota limit of 5 itinerary generations per user
+  const twentyFourHoursAgo = new Date(Date.now() - 24 * 60 * 60 * 1000);
+  const generationCount = await Itinerary.countDocuments({
+    user: userId,
+    createdAt: { $gte: twentyFourHoursAgo }
+  });
+
+  if (generationCount >= 5) {
+    res.status(429); // Too Many Requests
+    throw new Error("Itinerary generation limit reached for today.");
+  }
+
   const { documentIds } = req.body;
 
   let query = { user: userId, parseStatus: 'completed' };
@@ -201,6 +214,8 @@ Instructions:
   let timeoutId;
 
   try {
+    console.log(`[itineraryController] Attempting synthesis with model: gemini-2.5-flash`);
+    
     const timeoutPromise = new Promise((_, reject) => {
       timeoutId = setTimeout(() => {
         reject(new Error("AI processing timed out."));
@@ -218,7 +233,35 @@ Instructions:
 
     geminiResponse = await Promise.race([geminiCall, timeoutPromise]);
   } catch (geminiErr) {
-    console.error(`[itineraryController] Gemini generation error:`, geminiErr);
+    console.error(`[itineraryController] Gemini generation failed:`, geminiErr.message || geminiErr);
+    
+    // If it was a real timeout error thrown by timeoutPromise, throw immediately
+    if (geminiErr.message && geminiErr.message.includes("timed out")) {
+      res.status(504);
+      throw geminiErr;
+    }
+    
+    const errMsg = geminiErr.message || '';
+    const isQuotaError = geminiErr.status === 429 || 
+                         geminiErr.statusCode === 429 ||
+                         geminiErr.status === 'RESOURCE_EXHAUSTED' ||
+                         (errMsg && (
+                           errMsg.includes("429") || 
+                           errMsg.toLowerCase().includes("exhausted") || 
+                           errMsg.toLowerCase().includes("quota") ||
+                           errMsg.toLowerCase().includes("rate limit") ||
+                           errMsg.toLowerCase().includes("rate_limit") ||
+                           errMsg.toLowerCase().includes("limit exceeded") ||
+                           errMsg.toLowerCase().includes("too many requests") ||
+                           errMsg.toLowerCase().includes("peak request") ||
+                           errMsg.toLowerCase().includes("busy")
+                         ));
+    
+    if (isQuotaError) {
+      res.status(429);
+      throw new Error("Rate limit reached (20/20). Resets at 12:30 PM IST");
+    }
+    
     res.status(500);
     throw new Error("AI itinerary generation failed.");
   } finally {

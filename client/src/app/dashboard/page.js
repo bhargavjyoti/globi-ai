@@ -63,6 +63,8 @@ export default function DashboardPage() {
     totalStorageUsed: 0,
     remainingStorage: 30 * 1024 * 1024,
     maxStorageLimit: 30 * 1024 * 1024,
+    dailyGenerations: 0,
+    nextResetTime: null,
   });
 
   // UI status overlays
@@ -83,6 +85,37 @@ export default function DashboardPage() {
 
   // Compute if any upload is currently parsing
   const isParsing = documents.some((d) => d.parseStatus === "pending" || d.parseStatus === "processing");
+
+  const [countdownText, setCountdownText] = useState("");
+
+  useEffect(() => {
+    if (!quota.nextResetTime || quota.dailyGenerations === 0) {
+      setCountdownText("Ready to chart");
+      return;
+    }
+
+    const updateCountdown = () => {
+      const target = new Date(quota.nextResetTime).getTime();
+      const now = new Date().getTime();
+      const diff = target - now;
+
+      if (diff <= 0) {
+        setCountdownText("Resetting...");
+        fetchDashboardData();
+        return;
+      }
+
+      const hours = Math.floor(diff / (1000 * 60 * 60));
+      const minutes = Math.floor((diff % (1000 * 60 * 60)) / (1000 * 60));
+      const seconds = Math.floor((diff % (1000 * 60)) / 1000);
+
+      setCountdownText(`${hours}h ${minutes}m ${seconds}s`);
+    };
+
+    updateCountdown();
+    const timerId = setInterval(updateCountdown, 1000);
+    return () => clearInterval(timerId);
+  }, [quota.nextResetTime, quota.dailyGenerations]);
 
   // Ensure routing safety
   useEffect(() => {
@@ -105,6 +138,8 @@ export default function DashboardPage() {
           totalStorageUsed: filesResponse.totalStorageUsed || 0,
           remainingStorage: filesResponse.remainingStorage || 0,
           maxStorageLimit: filesResponse.maxStorageLimit || 30 * 1024 * 1024,
+          dailyGenerations: filesResponse.dailyGenerations || 0,
+          nextResetTime: filesResponse.nextResetTime || null,
         });
       }
 
@@ -147,11 +182,27 @@ export default function DashboardPage() {
       try {
         const filesResponse = await apiCall("/api/uploads", "GET", null, true);
         if (filesResponse.success) {
-          setDocuments(filesResponse.files || []);
+          const oldDocs = [...documents];
+          const newDocs = filesResponse.files || [];
+
+          newDocs.forEach(newDoc => {
+            const oldDoc = oldDocs.find(d => d._id === newDoc._id);
+            if (oldDoc && (oldDoc.parseStatus === 'processing' || oldDoc.parseStatus === 'pending')) {
+              if (newDoc.parseStatus === 'completed') {
+                showToast(`Successfully synced travel document: ${newDoc.fileName}`, "success");
+              } else if (newDoc.parseStatus === 'failed') {
+                showToast(newDoc.parseError || `Failed to parse ${newDoc.fileName}`, "error");
+              }
+            }
+          });
+
+          setDocuments(newDocs);
           setQuota({
             totalStorageUsed: filesResponse.totalStorageUsed || 0,
             remainingStorage: filesResponse.remainingStorage || 0,
             maxStorageLimit: filesResponse.maxStorageLimit || 30 * 1024 * 1024,
+            dailyGenerations: filesResponse.dailyGenerations || 0,
+            nextResetTime: filesResponse.nextResetTime || null,
           });
         }
       } catch (err) {
@@ -245,6 +296,11 @@ export default function DashboardPage() {
       showToast("Some files were rejected due to type or size limits.", "warning");
     }
 
+    if ((quota.dailyGenerations || 0) >= 5) {
+      showToast("Voyage quota limit reached (5/5). Uploads and parsing paused.", "error");
+      return;
+    }
+
     if (!acceptedFiles || acceptedFiles.length === 0) return;
 
     if (acceptedFiles.length > 5) {
@@ -321,6 +377,11 @@ export default function DashboardPage() {
       return;
     }
 
+    if ((quota.dailyGenerations || 0) >= 5) {
+      showToast("Itinerary generation limit reached for today.", "error");
+      return;
+    }
+
     setIsGenerating(true);
     
     try {
@@ -380,6 +441,8 @@ export default function DashboardPage() {
             totalStorageUsed: response.totalStorageUsed || 0,
             remainingStorage: response.remainingStorage || 0,
             maxStorageLimit: response.maxStorageLimit || 30 * 1024 * 1024,
+            dailyGenerations: response.dailyGenerations || 0,
+            nextResetTime: response.nextResetTime || null,
           });
         }
       }
@@ -819,8 +882,8 @@ export default function DashboardPage() {
       {/* MOBILE HEADER BAR */}
       <div className="lg:hidden w-full h-16 border-b border-zinc-200/40 bg-white/40 backdrop-blur-md fixed top-0 left-0 z-30 px-6 flex items-center justify-between">
         <div className="flex items-center gap-2">
-          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 text-primary border border-primary/20">
-            <Compass size={16} className="rotate-45" />
+          <div className="flex items-center justify-center size-8 rounded-xl bg-primary/10 border border-primary/20 p-1.5">
+            <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
           </div>
           <span className="font-heading font-semibold text-sm tracking-tight text-zinc-900">
             Globi<span className="text-primary">AI</span>
@@ -845,8 +908,8 @@ export default function DashboardPage() {
           
           {/* Logo Branding (Desktop only) */}
           <div className="hidden lg:flex items-center gap-2.5">
-            <div className="flex items-center justify-center size-9 rounded-xl bg-primary/10 text-primary border border-primary/20">
-              <Compass size={18} className="rotate-45" />
+            <div className="flex items-center justify-center size-9 rounded-xl bg-primary/10 border border-primary/20 p-1.5">
+              <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
             </div>
             <span className="font-heading font-bold text-base tracking-tight text-zinc-900">
               Globi<span className="text-primary">AI</span>
@@ -1022,23 +1085,29 @@ export default function DashboardPage() {
                     />
                   </div>
                 </div>
-
-                {/* Metric 4: AI Engine Credits Status */}
-                <div className="p-4.5 rounded-2xl border border-white/60 bg-white/60 shadow-[0_4px_20px_rgba(244,244,245,0.3)] backdrop-blur-md flex items-center justify-between">
-                  <div className="flex items-center gap-3.5">
-                    <div className="flex items-center justify-center size-10 rounded-xl bg-amber-500/8 text-amber-600 border border-amber-500/10">
-                      <Award size={18} />
-                    </div>
-                    <div className="flex flex-col">
-                      <span className="text-[10px] text-zinc-400 font-mono font-bold uppercase tracking-wider">GlobiAI Synthesis</span>
-                      <span className="text-sm font-heading font-bold text-zinc-800 mt-0.5">
-                        {itineraries.length} Generated
-                      </span>
-                    </div>
+                {/* Metric 4: Voyage Generation Quota */}
+                <div className="p-4.5 rounded-2xl border border-white/60 bg-white/60 shadow-[0_4px_20px_rgba(244,244,245,0.3)] backdrop-blur-md flex flex-col justify-center gap-1.5 flex-grow">
+                  <div className="flex items-center justify-between select-none">
+                    <span className="text-[10px] text-zinc-400 font-mono font-bold uppercase tracking-wider">Voyage Quota</span>
+                    <span className="text-[9px] text-zinc-500 font-mono font-bold">
+                      {Math.max(0, 5 - (quota.dailyGenerations || 0))} / 5 Left
+                    </span>
                   </div>
-                  <span className="inline-flex items-center px-1.5 py-0.5 rounded bg-amber-105 text-[8px] font-mono font-bold text-amber-700 tracking-wide uppercase border border-amber-200 animate-pulse">PRO</span>
+                  {/* Quota limit indicator bar */}
+                  <div className="w-full h-2 bg-zinc-100/80 rounded-full overflow-hidden border border-zinc-200/20 select-none">
+                    <div 
+                      className="h-full bg-gradient-to-r from-amber-500 to-rose-500 rounded-full transition-all duration-500" 
+                      style={{ width: `${Math.min(100, ((quota.dailyGenerations || 0) / 5) * 100)}%` }} 
+                    />
+                  </div>
+                  {/* Live Reset Countdown Timer */}
+                  <div className="flex items-center justify-between text-[8px] font-mono font-bold text-zinc-400 mt-0.5 select-none uppercase tracking-wide">
+                    <span>Next Reset:</span>
+                    <span className={quota.dailyGenerations > 0 ? "text-primary animate-pulse" : ""}>
+                      {countdownText}
+                    </span>
+                  </div>
                 </div>
-
               </div>
 
               {/* ITINERARIES CONTAINER (Checks for populated vs empty states) */}
@@ -1050,8 +1119,8 @@ export default function DashboardPage() {
                   animate={{ opacity: 1, scale: 1 }}
                   className="w-full min-h-[420px] rounded-3xl border border-white/60 bg-white/70 shadow-[0_24px_80px_rgba(255,128,62,0.04)] backdrop-blur-xl flex flex-col items-center justify-center p-8 text-center"
                 >
-                  <div className="flex items-center justify-center size-16 rounded-2xl bg-primary/10 border border-primary/20 text-primary mb-6 animate-pulse">
-                    <Compass size={28} className="rotate-45" />
+                  <div className="flex items-center justify-center size-16 rounded-2xl bg-primary/10 border border-primary/20 mb-6 p-3 shadow-sm select-none">
+                    <img src="/logo.png" alt="GlobiAI Logo" className="size-full object-contain" />
                   </div>
                   
                   <h3 className="text-base sm:text-lg font-heading font-bold text-zinc-900 tracking-tight mb-2">
@@ -1207,7 +1276,10 @@ export default function DashboardPage() {
                                         <span>Parsing...</span>
                                       </span>
                                     ) : doc.parseStatus === "failed" ? (
-                                      <span className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-full px-2.5 py-0.5 uppercase tracking-wide">
+                                      <span 
+                                        className="inline-flex items-center gap-1 text-[9px] font-mono font-bold text-rose-600 bg-rose-50 border border-rose-100 rounded-full px-2.5 py-0.5 uppercase tracking-wide cursor-help"
+                                        title={doc.parseError || "Failed"}
+                                      >
                                         <X size={9} />
                                         <span>Failed</span>
                                       </span>
@@ -1400,6 +1472,11 @@ export default function DashboardPage() {
                       </div>
                     </div>
 
+                    {/* Quota Remaining Helper Text */}
+                    <div className="text-center text-[10px] text-zinc-500 font-sans mt-0.5 select-none leading-relaxed">
+                      Remaining Voyage Quota: <span className="text-primary font-bold">{Math.max(0, 5 - (quota.dailyGenerations || 0))} / 5</span> Generations
+                    </div>
+
                     {/* List of files with Parsing status & Synthesize CTA */}
                     <div className="flex flex-col gap-3 mt-1">
                       {documents.length > 0 && (
@@ -1415,7 +1492,12 @@ export default function DashboardPage() {
                                 {doc.parseStatus === "pending" || doc.parseStatus === "processing" ? (
                                   <span className="text-[8px] font-mono font-bold text-amber-600 animate-pulse">Parsing...</span>
                                 ) : doc.parseStatus === "failed" ? (
-                                  <span className="text-[8px] font-mono font-bold text-rose-600">Failed</span>
+                                  <span 
+                                    className="text-[8px] font-mono font-bold text-rose-600 cursor-help"
+                                    title={doc.parseError || "Failed"}
+                                  >
+                                    Failed
+                                  </span>
                                 ) : (
                                   <span className="text-[8px] font-mono font-bold text-emerald-600">Synced</span>
                                 )}
