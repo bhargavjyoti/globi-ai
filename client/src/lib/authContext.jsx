@@ -46,9 +46,11 @@ export function AuthProvider({ children }) {
     }
 
     // Trigger warming up overlay if the API is slow (Render cold start)
-    const warmingTimer = setTimeout(() => {
+    // Exclude heavy processing endpoints like /generate or /uploads which have their own loader steps
+    const isHeavyEndpoint = endpoint.includes("/generate") || endpoint.includes("/uploads");
+    const warmingTimer = !isHeavyEndpoint ? setTimeout(() => {
       setIsWarmingUp(true);
-    }, 2200);
+    }, 2500) : null;
 
     try {
       const apiBase = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000";

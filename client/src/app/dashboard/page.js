@@ -170,6 +170,15 @@ export default function DashboardPage() {
     }
   }, [user]);
 
+  // Proactive background keep-alive ping (keeps the Render backend warm while dashboard is active)
+  useEffect(() => {
+    if (!user) return;
+    const keepAliveId = setInterval(() => {
+      apiCall("/api/uploads", "GET", null, true).catch(() => {});
+    }, 4 * 60 * 1000); // 4 minutes
+    return () => clearInterval(keepAliveId);
+  }, [user]);
+
   // Intelligent polling for background document OCR parsing
   useEffect(() => {
     const hasUnfinishedFiles = documents.some(
